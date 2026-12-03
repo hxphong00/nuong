@@ -13,6 +13,8 @@ import { BadRequestException } from "@nestjs/common";
 import { AdminService } from "../../../admin/services/admin.service";
 import { DatabaseService } from "../../../../infrastructure/database/database.service";
 import { OperationsService } from "../../../operations/services/operations.service";
+import { ShiftsService } from "../../../shifts/services/shifts.service";
+import { ShiftsRepository } from "../../../shifts/repositories/shifts.repository";
 
 describe("Cash settlement, loyalty and catalog", () => {
   let db: DatabaseService;
@@ -35,6 +37,23 @@ describe("Cash settlement, loyalty and catalog", () => {
     meal(db, "B99");
   });
   afterEach(() => db.onModuleDestroy());
+
+  it("reports refunds once without multiplying receipts or altering frozen sales", () => {
+    const empty = operations.report();
+    assert.equal(empty.refund_total, 0);
+    assert.equal(empty.net_total, 0);
+    const receipt = pay("B99", "TV01", "NUONG50");
+    const shifts = new ShiftsService(new ShiftsRepository(db), new UnitOfWork(db));
+    shifts.createRefund(receipt.id, 30000, "Trả món", "An", "Bình", "refund-report-01");
+    shifts.createRefund(receipt.id, 20000, "Trả món", "An", "Bình", "refund-report-02");
+    shifts.createRefund(receipt.id, 20000, "Trả món", "An", "Bình", "refund-report-02");
+    const report = operations.report();
+    assert.equal(report.receipt_count, 1);
+    assert.equal(report.total, 250000);
+    assert.equal(report.refund_total, 50000);
+    assert.equal(report.net_total, 200000);
+    assert.equal(report.top_items[0].amount, 300000);
+  });
 
   it("freezes sale lines, excludes cancelled orders, rounds earned points and retries exactly once", () => {
     db.run(

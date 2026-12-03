@@ -175,11 +175,13 @@ test("invalid headers, deactivation, reactivation, revocation and master credent
     UnauthorizedException,
   );
   service.setStaffActive(staff.id, true);
-  assert.equal(
-    service.authorize("Bearer " + token, "cashier:quote").id,
-    staff.id,
+  assert.throws(
+    () => service.authorize("Bearer " + token, "cashier:quote"),
+    UnauthorizedException,
   );
-  assert.equal(service.revokeToken(token), true);
+  const freshToken = service.authenticateStaff("cash", "password").token;
+  assert.equal(service.authorize("Bearer " + freshToken, "cashier:quote").id, staff.id);
+  assert.equal(service.revokeToken(freshToken), true);
   assert.equal(service.revokeToken("unknown"), false);
   assert.throws(
     () => service.authorize("Bearer " + token, "menu:read"),

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { randomBytes } from "node:crypto";
+import { randomHex } from "../../../common/utils/id.util";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
 import { EngagementRepository } from "../repositories/engagement.repository";
 import type {
@@ -40,7 +40,7 @@ export class EngagementService {
       }
       if (Date.parse(data.arrival) <= Date.now())
         throw new BadRequestException("Chọn ngày giờ đến trong tương lai.");
-      const id = randomBytes(6).toString("hex").toUpperCase();
+      const id = randomHex(6).toUpperCase();
       this.repo.addReservation(id, data);
       return { id, status: "pending" };
     });
@@ -90,7 +90,7 @@ export class EngagementService {
     return this.uow.transaction(() => {
       const sessionId = this.openSessionId(token);
       this.repo.addPendingRequest(
-        randomBytes(8).toString("hex"),
+        randomHex(8),
         sessionId,
         kind,
       );

@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { newCompactUuid } from "../../../common/utils/id.util";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
 import { OperationsRepository } from "../repositories/operations.repository";
 
-import { normalizeCode } from "../../../common/utils/member-code.util";
+import { normalizeCode } from "../../../common/utils/normalized-code.util";
 import { Receipt, Redemption } from "../types/operations.types";
 
 export const REWARD_POINTS = 20;
@@ -48,7 +48,7 @@ export class OperationsService {
     const total = subtotal - discount;
     const points = member ? Math.floor(total / 10_000) : 0;
     if (member) this.repository.ensureMember(member);
-    const receiptId = randomUUID().replaceAll("-", "");
+    const receiptId = newCompactUuid();
     this.repository.insertReceipt(
       {
         id: receiptId,
@@ -94,7 +94,7 @@ export class OperationsService {
   report() {
     const totals = this.repository.receiptTotals()!;
     const topItems = this.repository.topItems();
-    return { ...totals, top_items: topItems };
+    return { ...totals, net_total: totals.total - totals.refund_total, top_items: topItems };
   }
 
   memberBalance(memberInput: unknown) {
@@ -128,7 +128,7 @@ export class OperationsService {
       );
     }
     const voucher =
-      "TV-" + randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase();
+      "TV-" + newCompactUuid().slice(0, 24).toUpperCase();
     this.repository.insertRewardVoucher(
       voucher,
       REWARD_DISCOUNT,

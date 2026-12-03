@@ -10,6 +10,8 @@ import {
 import { DiningService } from "../services/dining.service";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
 import {
+  EnterTableDto,
+  enterTableSchema,
   JoinTableDto,
   joinTableSchema,
   OrderDto,
@@ -26,6 +28,11 @@ export class DiningController {
       menu: this.dining.menu(session.id),
       tickets: this.dining.tickets(session.id),
     };
+  }
+  @Post("table/enter")
+  @HttpCode(200)
+  enter(@Body(new ZodValidationPipe(enterTableSchema)) dto: EnterTableDto) {
+    return this.dining.enter(dto);
   }
   @Post("join")
   @HttpCode(200)

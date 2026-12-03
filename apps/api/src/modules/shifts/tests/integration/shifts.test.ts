@@ -100,6 +100,7 @@ describe("Cash shifts and approved refunds", () => {
     assert.equal(paid.shift_id, shift.id);
     assert.equal(paid.approved_by, "Bình");
     assert.deepEqual(refund(80000, "request-1"), paid);
+    assert.throws(() => refund(1, "request-1"), /nội dung khác/);
     assert.throws(() => refund(40001, "request-2"), /vượt quá/);
     assert.throws(() => refund(0, "request-3"), BadRequestException);
     assert.throws(

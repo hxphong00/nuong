@@ -7,7 +7,8 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { StaffGuard } from "../../../common/guards/staff.guard";
+import { StaffGuard } from "../../roles/guards/staff.guard";
+import { RequirePermission } from "../../roles/decorators/require-permission.decorator";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
 import { EngagementService } from "../services/engagement.service";
 import {
@@ -62,12 +63,14 @@ export class EngagementController {
   }
   @UseGuards(StaffGuard)
   @Get("queue")
+  @RequirePermission("engage:manage")
   queue() {
     return this.service.staffQueue();
   }
 
   @UseGuards(StaffGuard)
   @Post("booking-state")
+  @RequirePermission("engage:manage")
   @HttpCode(200)
   changeBookingState(
     @Body(new ZodValidationPipe(bookingStateSchema)) body: BookingStateDto,
@@ -76,6 +79,7 @@ export class EngagementController {
   }
   @UseGuards(StaffGuard)
   @Post("resolve")
+  @RequirePermission("engage:manage")
   @HttpCode(200)
   resolve(@Body(new ZodValidationPipe(requestIdSchema)) body: RequestIdDto) {
     return this.service.resolveRequest(body.id);

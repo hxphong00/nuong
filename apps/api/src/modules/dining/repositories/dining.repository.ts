@@ -80,6 +80,18 @@ export class DiningRepository {
       key,
     );
   }
+  recentOrderItems(sessionId: string, productIds: string[]) {
+    return this.db.all<{
+      productId: string; name: string; qty: number; orderId: string; createdAt: string;
+    }>(
+      `SELECT i.product_id AS productId, i.name, i.qty, o.id AS orderId, o.created_at AS createdAt
+       FROM orders o JOIN order_items i ON i.order_id=o.id
+       WHERE o.session_id=? AND o.status!='cancelled' AND o.request_id!='buffet'
+       AND i.product_id!='buffet-package' AND i.product_id IN (${productIds.map(() => "?").join(",")})
+       ORDER BY o.rowid, i.rowid`,
+      sessionId, ...productIds,
+    );
+  }
   createOrder(
     id: string,
     sessionId: string,

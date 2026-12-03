@@ -10,6 +10,7 @@ services:
       - restaurant-data:/data
     environment:
       NUONG_STAFF_KEY: ${NUONG_STAFF_KEY:-}
+      NUONG_PUBLIC_URL: ${NUONG_PUBLIC_URL:-}
     restart: unless-stopped
   printer:
     image: bep-than:local

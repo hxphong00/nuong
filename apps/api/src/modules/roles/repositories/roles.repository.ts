@@ -58,15 +58,14 @@ export class RolesRepository {
   }
 
   setActive(staffId: string, active: boolean): boolean {
-    return (
-      Number(
-        this.db.run(
-          "UPDATE staff_accounts SET active=? WHERE id=?",
-          Number(active),
-          staffId,
-        ).changes,
-      ) > 0
-    );
+    return this.db.transaction(() => {
+      const changed = Number(this.db.run(
+        "UPDATE staff_accounts SET active=? WHERE id=?", Number(active), staffId,
+      ).changes) > 0;
+      if (changed && !active)
+        this.db.run("UPDATE staff_tokens SET revoked=1 WHERE staff_id=?", staffId);
+      return changed;
+    });
   }
 
   listAccounts(): Account[] {

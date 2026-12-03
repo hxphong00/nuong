@@ -19,9 +19,10 @@ import {
   matchesKey,
   newStaffId,
   newStaffToken,
-} from "../utils/credentials";
+} from "../utils/credentials.util";
 
-const now = () => new Date().toISOString().slice(0, 19) + "+00:00";
+import { utcTimestampSeconds } from "../../../common/utils/date-time.util";
+import { bearerToken } from "../../../common/utils/auth-header.util";
 
 @Injectable()
 export class RolesService {
@@ -56,7 +57,7 @@ export class RolesService {
       display_name: displayName.trim(),
       role: role as Role,
       active: 1,
-      created_at: now(),
+      created_at: utcTimestampSeconds(),
     };
     if (!this.accounts.createAccount(staff, hashPassword(password)))
       throw new BadRequestException("Tên đăng nhập đã tồn tại");
@@ -77,7 +78,7 @@ export class RolesService {
     if (row.active !== 1)
       throw new UnauthorizedException("Tài khoản nhân viên đã bị vô hiệu hóa");
     const token = newStaffToken();
-    this.accounts.issueToken(token, row.id, now());
+    this.accounts.issueToken(token, row.id, utcTimestampSeconds());
     const { id, username: name, display_name, role } = row;
     return { token, staff: { id, username: name, display_name, role } };
   }
@@ -104,10 +105,7 @@ export class RolesService {
     permission: string,
     masterKey?: string | null,
   ): Staff {
-    const token =
-      typeof header === "string"
-        ? /^bearer\s+(.+)$/i.exec(header.trim())?.[1]
-        : undefined;
+    const token = bearerToken(header);
     if (masterKey && token && matchesKey(token, masterKey)) {
       return {
         id: "master",

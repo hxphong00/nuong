@@ -5,6 +5,9 @@ import { DiningService } from "../../services/dining.service";
 import { DiningRepository } from "../../repositories/dining.repository";
 import { UnitOfWork } from "../../../../infrastructure/database/unit-of-work.service";
 import { orderFingerprint } from "../../utils/order-fingerprint.util";
+import { StationsService } from "../../../stations/services/stations.service";
+
+const stations = {} as StationsService;
 
 const transaction = { transaction: <T>(fn: () => T) => fn() } as UnitOfWork;
 const product = {
@@ -23,6 +26,7 @@ test("buffet includes configured dishes but preserves surcharge on drinks", () =
   const service = new DiningService(
     repo as unknown as DiningRepository,
     transaction,
+    stations,
   );
   assert.deepEqual(
     service.menu("visit").map((p) => [p.id, p.price, p.included]),
@@ -38,6 +42,7 @@ test("closed sessions are rejected before any order persistence", () => {
       sessionByToken: () => ({ status: "closed" }),
     } as unknown as DiningRepository,
     transaction,
+    stations,
   );
   assert.throws(
     () =>
@@ -67,6 +72,7 @@ test("successful replay returns original id without creating a second order or p
   const service = new DiningService(
     repo as unknown as DiningRepository,
     transaction,
+    stations,
   );
   assert.deepEqual(service.order("token", payload), { id: "original" });
   assert.throws(
@@ -89,6 +95,7 @@ test("stale prices never enqueue a preparation slip", () => {
   const service = new DiningService(
     repo as unknown as DiningRepository,
     transaction,
+    stations,
   );
   assert.throws(
     () =>

@@ -7,7 +7,8 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { StaffGuard } from "../../../common/guards/staff.guard";
+import { StaffGuard } from "../../roles/guards/staff.guard";
+import { RequirePermission } from "../../roles/decorators/require-permission.decorator";
 import { ZodValidationPipe } from "../../../common/pipes/zod-validation.pipe";
 import { AdminService } from "../services/admin.service";
 import {
@@ -29,6 +30,7 @@ import {
 
 @Controller("api/staff/admin")
 @UseGuards(StaffGuard)
+@RequirePermission("admin:manage")
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
@@ -38,11 +40,13 @@ export class AdminController {
   }
 
   @Get("receipt")
+  @RequirePermission("cashier:quote")
   receipt(@Query(new ZodValidationPipe(receiptSchema)) query: ReceiptDto) {
     return this.admin.receipt(query.id);
   }
 
   @Get("receipts")
+  @RequirePermission("cashier:quote")
   listReceipts(
     @Query(new ZodValidationPipe(receiptListSchema)) query: ReceiptListDto,
   ) {
@@ -50,11 +54,13 @@ export class AdminController {
   }
 
   @Get("rewards")
+  @RequirePermission("cashier:balance")
   rewards(@Query(new ZodValidationPipe(rewardsSchema)) query: RewardsDto) {
     return this.admin.rewards(query.member);
   }
 
   @Post("rewards/redeem")
+  @RequirePermission("cashier:balance")
   @HttpCode(200)
   redeem(@Body(new ZodValidationPipe(redeemSchema)) input: RedeemDto) {
     return this.admin.redeem(input);

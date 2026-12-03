@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { newCompactUuid } from "../../../common/utils/id.util";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
-import { normalizeCode } from "../../../common/utils/member-code.util";
+import { normalizeCode } from "../../../common/utils/normalized-code.util";
 import {
   OperationsService,
   REWARD_POINTS,
@@ -31,7 +31,7 @@ export class AdminService {
     };
   }
   createProduct(product: CreateProductDto) {
-    const id = randomUUID().replaceAll("-", "");
+    const id = newCompactUuid();
     this.repository.createProduct(id, product);
     return { id };
   }

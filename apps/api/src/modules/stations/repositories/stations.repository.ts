@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../../infrastructure/database/database.service";
-import type { StationAssignmentDto } from "../dto/station-assignment.dto";
-import type { Item, Ticket, TicketRow } from "../types/stations.types";
+import type { StationAssignmentDto } from "../dto/stations.dto";
+import { ORDER_STAGES, type Item, type Ticket, type TicketRow } from "../types/stations.types";
 
 const defaultStations = {
   grill: "Trạm thịt nướng",
@@ -44,6 +44,10 @@ export class StationsRepository {
     });
   }
 
+  listStations() {
+    return this.db.all<{ id: string; name: string }>("SELECT id, name FROM kitchen_stations ORDER BY rowid");
+  }
+
   productRouting(productId: string) {
     return this.db.get<{ category: string; station_id: string | null }>(
       `SELECT p.category, s.station_id FROM products p
@@ -64,8 +68,8 @@ export class StationsRepository {
       stationId,
     );
   }
-  hasOrder(id: string) {
-    return Boolean(this.db.get("SELECT 1 FROM orders WHERE id=?", id));
+  orderStatus(id: string) {
+    return this.db.get<{ status: string }>("SELECT status FROM orders WHERE id=?", id)?.status;
   }
   preparationItems(orderId: string) {
     return this.db.all<Item>(
@@ -107,6 +111,28 @@ export class StationsRepository {
         id,
         previous,
       ).changes,
+    );
+  }
+  syncOrderStatus(orderId: string, status: string) {
+    const rank = ORDER_STAGES.indexOf(status as (typeof ORDER_STAGES)[number]);
+    this.db.run(
+      `UPDATE station_tickets SET status=? WHERE order_id=?
+       AND CASE status WHEN 'received' THEN 0 WHEN 'cooking' THEN 1 WHEN 'ready' THEN 2 ELSE 3 END < ?`,
+      status, orderId, rank,
+    );
+  }
+  aggregateOrderStatus(ticketId: string) {
+    const aggregate = this.db.get<{ order_id: string; rank: number }>(
+      `SELECT st.order_id, MIN(CASE st.status WHEN 'received' THEN 0 WHEN 'cooking' THEN 1 WHEN 'ready' THEN 2 ELSE 3 END) AS rank
+       FROM station_tickets st WHERE st.order_id=(SELECT order_id FROM station_tickets WHERE id=?) GROUP BY st.order_id`,
+      ticketId,
+    );
+    if (!aggregate) return;
+    const status = ORDER_STAGES[aggregate.rank];
+    this.db.run(
+      `UPDATE orders SET status=? WHERE id=?
+       AND CASE status WHEN 'received' THEN 0 WHEN 'cooking' THEN 1 WHEN 'ready' THEN 2 ELSE 3 END < ?`,
+      status, aggregate.order_id, aggregate.rank,
     );
   }
   hasTicket(id: string) {

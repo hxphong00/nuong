@@ -2,7 +2,9 @@ import { BadRequestException, Injectable } from "@nestjs/common";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
 import { DiningService } from "../../dining/services/dining.service";
 import { OperationsService } from "../../operations/services/operations.service";
+import type { Role } from "../../roles/types/staff.types";
 import { CheckoutDto, QuoteDto } from "../dto/staff.dto";
+import { guestUrl } from "../../../common/utils/guest-url.util";
 
 @Injectable()
 export class StaffService {
@@ -11,12 +13,14 @@ export class StaffService {
     private readonly operations: OperationsService,
     private readonly unitOfWork: UnitOfWork,
   ) {}
-  dashboard() {
+  dashboard(role: Role = "manager") {
     return {
-      tables: this.dining.tables(),
+      guest_url: guestUrl(),
+      tables: role === "kitchen" ? [] : this.dining.tables().map((table) =>
+        role === "cashier" ? { ...table, token: null, pin: null } : table),
       tickets: this.dining.tickets(),
       menu: this.dining.products(),
-      report: this.operations.report(),
+      report: role === "manager" ? this.operations.report() : null,
     };
   }
   balance(member: string) {

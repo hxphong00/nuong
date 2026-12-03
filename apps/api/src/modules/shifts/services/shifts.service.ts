@@ -83,12 +83,18 @@ export class ShiftsService {
     const key = required(requestId, "Mã yêu cầu");
     return this.uow.transaction(() => {
       const existing = this.repository.refundByKey(key);
-      if (existing) return existing;
       const receipt = required(receiptId, "Mã hóa đơn");
       const sum = cash(amount, "Số tiền hoàn", 1);
       const note = required(reason, "Lý do hoàn tiền");
       const requester = required(requestedBy, "Người yêu cầu");
       const approver = required(approvedBy, "Người duyệt");
+      if (existing) {
+        if (existing.receipt_id !== receipt || existing.amount !== sum ||
+            existing.reason !== note || existing.requested_by !== requester ||
+            existing.approved_by !== approver)
+          throw new BadRequestException("Mã yêu cầu hoàn tiền đã dùng cho nội dung khác.");
+        return existing;
+      }
       const original = this.repository.receiptTotal(receipt);
       if (!original) throw new BadRequestException("Không tìm thấy hóa đơn.");
       const prior = this.repository.refundedTotal(receipt)!;

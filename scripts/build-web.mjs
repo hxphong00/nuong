@@ -10,7 +10,7 @@ await cp(new URL("../apps/web/public/", import.meta.url), output, {
 });
 await build({
   absWorkingDir: root,
-  entryPoints: ["apps/web/src/app.ts"],
+  entryPoints: ["apps/web/src/app/bootstrap.ts"],
   bundle: true,
   outfile: "dist/web/app.js",
   platform: "browser",

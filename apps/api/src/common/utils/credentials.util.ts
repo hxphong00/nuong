@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { randomToken } from "./id.util";
 
 /** Creates the bootstrap credential once, including concurrent application starts. */
 export function loadStaffCredential() {
@@ -9,7 +9,7 @@ export function loadStaffCredential() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = join(dir, "staff.key");
   try {
-    writeFileSync(path, randomBytes(24).toString("base64url") + "\n", {
+    writeFileSync(path, randomToken(24) + "\n", {
       mode: 0o600,
       flag: "wx",
     });

@@ -29,11 +29,3 @@ export function orderFingerprint(
     .update(serialize([sorted, note]))
     .digest("hex");
 }
-export function tablePin(token: string): string {
-  return String(
-    parseInt(
-      createHash("sha256").update(token).digest("hex").slice(0, 12),
-      16,
-    ) % 1000000,
-  ).padStart(6, "0");
-}

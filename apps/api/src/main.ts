@@ -1,5 +1,6 @@
 import { ApiExceptionFilter } from "./common/filters/api-exception.filter";
 import { loadStaffCredential } from "./common/utils/credentials.util";
+import { guestUrl } from "./common/utils/guest-url.util";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Response, Request, static as serveStatic } from "express";
@@ -8,6 +9,7 @@ import { resolve } from "node:path";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
+  guestUrl();
   loadStaffCredential();
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();

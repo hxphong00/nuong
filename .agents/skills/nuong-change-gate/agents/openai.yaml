@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bếp Than Change Gate"
+  short_description: "Tìm mã trước khi viết và giữ ranh giới module"
+  default_prompt: "Use $nuong-change-gate to implement this Bếp Than change by finding reusable code and keeping the feature boundaries clear."

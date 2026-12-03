@@ -15,9 +15,16 @@ export class ApiExceptionFilter implements ExceptionFilter {
         typeof details === "object" && "issues" in details
           ? details.issues
           : undefined;
+      const recent = typeof details === "object" && details !== null &&
+        "code" in details && details.code === "RECENT_ORDER_CONFIRMATION"
+        ? details as { code: string; recentItems?: unknown; recentOrderIds?: unknown } : undefined;
       return response
         .status(error.getStatus())
-        .json({ error: error.message, ...(issues ? { issues } : {}) });
+        .json({
+          error: error.message,
+          ...(issues ? { issues } : {}),
+          ...(recent ? { code: recent.code, recentItems: recent.recentItems, recentOrderIds: recent.recentOrderIds } : {}),
+        });
     }
     const code = (error as NodeJS.ErrnoException)?.code;
     if ((error as { errcode?: number })?.errcode === 5)

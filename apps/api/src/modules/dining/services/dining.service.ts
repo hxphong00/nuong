@@ -1,18 +1,23 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import { timingSafeEqual } from "node:crypto";
+import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
+import { secretsEqual } from "../../../common/utils/crypto.util";
+import { parseStoredUtcTimestamp } from "../utils/stored-timestamp.util";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
-import { newId, newGuestToken } from "../../../common/utils/id.util";
+import { newId } from "../../../common/utils/id.util";
 import { DiningRepository } from "../repositories/dining.repository";
-import { openTableSchema, orderSchema } from "../dto/dining.dto";
-import { orderFingerprint, tablePin } from "../utils/order-fingerprint.util";
+import { enterTableSchema, openTableSchema, orderSchema } from "../dto/dining.dto";
+import { newGuestToken } from "../utils/guest-token.util";
+import { orderFingerprint } from "../utils/order-fingerprint.util";
+import { tablePin } from "../utils/table-pin.util";
+import { StationsService } from "../../stations/services/stations.service";
+import { PREVIOUS_ORDER_STAGE } from "../../stations/types/stations.types";
 
-const states = ["received", "cooking", "ready", "served"];
 const includedItems = new Set(["beef", "pork", "rice", "kimchi"]);
 @Injectable()
 export class DiningService {
   constructor(
     private readonly repository: DiningRepository,
     private readonly unitOfWork: UnitOfWork,
+    private readonly stations: StationsService,
   ) {}
   session(token: string) {
     const seat = this.repository.sessionByToken(token);
@@ -51,6 +56,21 @@ export class DiningService {
       return { ok: true };
     });
   }
+  enter(input: unknown) {
+    const parsed = enterTableSchema.safeParse(input);
+    if (!parsed.success)
+      throw new BadRequestException("Mã bàn không hợp lệ");
+    return this.unitOfWork.transaction(() => {
+      const { table } = parsed.data;
+      if (!this.repository.tableExists(table))
+        throw new BadRequestException("Bàn không tồn tại");
+      const existing = this.repository.openSession(table);
+      if (existing) return { token: existing.token };
+      const token = newGuestToken();
+      this.repository.createSession(newId(), table, token);
+      return { token };
+    });
+  }
   pin(token: string) {
     return tablePin(token);
   }
@@ -63,11 +83,7 @@ export class DiningService {
       if (this.repository.joinAttempts(table, window) >= 10)
         return { error: "Đã thử nhiều lần. Vui lòng chờ một phút." };
       const code = typeof body.code === "string" ? body.code : "";
-      const expected = Buffer.from(this.pin(seat.token));
-      if (
-        Buffer.byteLength(code) !== expected.length ||
-        !timingSafeEqual(Buffer.from(code), expected)
-      ) {
+      if (!secretsEqual(code, this.pin(seat.token))) {
         this.repository.recordJoinFailure(table, window);
         return { error: "Mã vào bàn chưa đúng." };
       }
@@ -82,7 +98,7 @@ export class DiningService {
       );
     return this.unitOfWork.transaction(() => {
       const sessionId = this.session(token).id;
-      const { items, prices, key, note } = parsed.data;
+      const { items, prices, key, note, confirmRecentOrderIds = [] } = parsed.data;
       const fingerprint = orderFingerprint(items, note);
       const previous = this.repository.previousOrder(sessionId, key);
       if (previous) {
@@ -94,7 +110,6 @@ export class DiningService {
       }
       const id = newId(),
         menu = new Map(this.menu(sessionId).map((p) => [p.id, p]));
-      this.repository.createOrder(id, sessionId, key, fingerprint, note);
       for (const [productId, qty] of Object.entries(items)) {
         const product = menu.get(productId);
         if (!product || !product.available)
@@ -103,6 +118,26 @@ export class DiningService {
           throw new BadRequestException(
             "Giá món vừa thay đổi. Đóng giỏ và chọn lại mục Chọn món để xem giá mới.",
           );
+      }
+      const now = Date.now();
+      const recentItems = this.repository.recentOrderItems(sessionId, Object.keys(items))
+        .flatMap(({ createdAt, ...item }) => {
+          const elapsed = now - parseStoredUtcTimestamp(createdAt);
+          return elapsed >= 0 && elapsed < 60000
+            ? [{ ...item, secondsAgo: Math.floor(elapsed / 1000) }] : [];
+        });
+      const recentOrderIds = [...new Set(recentItems.map(item => item.orderId))];
+      const confirmed = new Set(confirmRecentOrderIds);
+      if (recentOrderIds.some(orderId => !confirmed.has(orderId)))
+        throw new ConflictException({
+          message: "Bàn vừa gọi món này trong vòng một phút. Bạn có muốn gọi thêm không?",
+          code: "RECENT_ORDER_CONFIRMATION",
+          recentItems,
+          recentOrderIds,
+        });
+      this.repository.createOrder(id, sessionId, key, fingerprint, note);
+      for (const [productId, qty] of Object.entries(items)) {
+        const product = menu.get(productId)!;
         this.repository.addOrderItem(
           id,
           productId,
@@ -112,6 +147,7 @@ export class DiningService {
         );
       }
       this.repository.enqueuePrint(id);
+      this.stations.routeOrder(id);
       return { id };
     });
   }
@@ -130,11 +166,12 @@ export class DiningService {
       .map((t) => ({ ...t, pin: t.token ? this.pin(t.token) : null }));
   }
   advance(id: string, target: string) {
-    const index = states.indexOf(target);
-    if (index < 1) throw new BadRequestException("Trạng thái không hợp lệ");
+    const expected = PREVIOUS_ORDER_STAGE.get(target);
+    if (!expected) throw new BadRequestException("Trạng thái không hợp lệ");
     return this.unitOfWork.transaction(() => {
-      if (!this.repository.advanceOrder(id, target, states[index - 1]))
+      if (!this.repository.advanceOrder(id, target, expected))
         throw new BadRequestException("Phiếu đã thay đổi, vui lòng tải lại");
+      this.stations.syncOrderStatus(id, target);
       return { ok: true };
     });
   }

@@ -1,19 +1,16 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { randomBytes } from "node:crypto";
+import { randomHex } from "../../../common/utils/id.util";
+import { utcTimestampSeconds } from "../../../common/utils/date-time.util";
 import { UnitOfWork } from "../../../infrastructure/database/unit-of-work.service";
 import { StationsRepository } from "../repositories/stations.repository";
-import type { Ticket } from "../types/stations.types";
+import { ORDER_STAGES, PREVIOUS_ORDER_STAGE, type OrderStage, type Ticket } from "../types/stations.types";
 
 const categories = new Map([
   ["Thịt nướng", "grill"],
   ["Món kèm", "hot"],
   ["Đồ uống", "bar"],
 ]);
-const previousStatus = new Map([
-  ["cooking", "received"],
-  ["ready", "cooking"],
-  ["served", "ready"],
-]);
+const validOrderStages = new Set<string>(ORDER_STAGES);
 
 @Injectable()
 export class StationsService {
@@ -21,6 +18,9 @@ export class StationsService {
     private readonly repo: StationsRepository,
     private readonly uow: UnitOfWork,
   ) {}
+  listStations() {
+    return this.repo.listStations();
+  }
   initStations() {
     this.repo.initStations();
   }
@@ -40,34 +40,48 @@ export class StationsService {
   }
   routeOrder(orderId: string): Ticket[] {
     return this.uow.transaction(() => {
-      if (!this.repo.hasOrder(orderId))
+      const status = this.repo.orderStatus(orderId);
+      if (status === undefined)
         throw new BadRequestException("Không tìm thấy đơn hàng");
+      if (!validOrderStages.has(status))
+        throw new BadRequestException("Không thể chia trạm cho đơn hàng đã hủy hoặc trạng thái không hợp lệ");
       const existing = this.repo.orderTickets(orderId);
       if (existing.length) return existing;
       const items = this.repo.preparationItems(orderId);
       const tickets = new Map<string, string>();
-      const createdAt = new Date().toISOString().replace(/\.\d{3}Z$/, "+00:00");
+      const createdAt = utcTimestampSeconds();
       for (const item of items) {
         const station = this.getProductStation(item.product_id);
         let id = tickets.get(station);
         if (!id) {
-          id = randomBytes(8).toString("hex");
+          id = randomHex(8);
           tickets.set(station, id);
           this.repo.addTicket(id, orderId, station, createdAt);
         }
         this.repo.addItem(id, item);
       }
+      this.repo.syncOrderStatus(orderId, status);
       return this.repo.orderTickets(orderId);
     });
   }
   advanceStationTicket(ticketId: string, nextStatus: string) {
-    const previous = previousStatus.get(nextStatus);
+    const previous = PREVIOUS_ORDER_STAGE.get(nextStatus);
     if (!previous)
       throw new BadRequestException("Trạng thái phiếu trạm không hợp lệ");
-    if (this.repo.advanceTicket(ticketId, previous, nextStatus)) return;
-    if (!this.repo.hasTicket(ticketId))
-      throw new BadRequestException("Không tìm thấy phiếu trạm");
-    throw new BadRequestException("Chuyển trạng thái phiếu trạm không hợp lệ");
+    return this.uow.transaction(() => {
+      if (this.repo.advanceTicket(ticketId, previous, nextStatus)) {
+        this.repo.aggregateOrderStatus(ticketId);
+        return;
+      }
+      if (!this.repo.hasTicket(ticketId))
+        throw new BadRequestException("Không tìm thấy phiếu trạm");
+      throw new BadRequestException("Chuyển trạng thái phiếu trạm không hợp lệ");
+    });
+  }
+  syncOrderStatus(orderId: string, target: string) {
+    if (!validOrderStages.has(target))
+      throw new BadRequestException("Trạng thái phiếu trạm không hợp lệ");
+    this.uow.transaction(() => this.repo.syncOrderStatus(orderId, target as OrderStage));
   }
   listStationTickets(
     stationId: string | null = null,

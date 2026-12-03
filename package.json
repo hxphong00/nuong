@@ -6,17 +6,20 @@
     "node": ">=24.19.0 <25"
   },
   "scripts": {
-    "build": "npm run typecheck && node scripts/clean.mjs && tsc -p apps/api/tsconfig.json && node scripts/build-web.mjs && node scripts/copy-schema.mjs",
+    "build": "npm run check:architecture && npm run typecheck && node scripts/clean.mjs && tsc -p apps/api/tsconfig.json && node scripts/build-web.mjs && node scripts/copy-schema.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "find:reuse": "node scripts/find-reuse.mjs",
+    "test:tooling": "node --test scripts/architecture/checker.test.mjs scripts/tests/*.test.mjs",
     "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "start": "node dist/api/main.js",
     "start:printer": "node dist/api/printer.js",
-    "test": "node scripts/test.mjs",
+    "test": "npm run test:tooling && node scripts/test.mjs",
     "test:e2e": "playwright test",
-    "docker:up": "docker compose up --build -d",
+    "docker:up": "node scripts/start-lan.mjs",
     "docker:down": "docker compose down",
     "test:unit": "node scripts/test.mjs unit",
     "test:integration": "node scripts/test.mjs integration",
-    "test:architecture": "node scripts/test.mjs architecture",
+    "test:architecture": "node --test scripts/architecture/checker.test.mjs && node scripts/test.mjs architecture",
     "test:all": "npm run build && npm test && npm run test:e2e"
   },
   "dependencies": {

@@ -105,10 +105,12 @@ export class OperationsRepository {
       discount: number;
       total: number;
       points_earned: number;
+      refund_total: number;
     }>(`
       SELECT COUNT(*) AS receipt_count, COALESCE(SUM(subtotal),0) AS subtotal,
              COALESCE(SUM(discount),0) AS discount, COALESCE(SUM(total),0) AS total,
-             COALESCE(SUM(points_earned),0) AS points_earned FROM receipts`);
+             COALESCE(SUM(points_earned),0) AS points_earned,
+             (SELECT COALESCE(SUM(amount),0) FROM refunds) AS refund_total FROM receipts`);
   }
 
   topItems() {

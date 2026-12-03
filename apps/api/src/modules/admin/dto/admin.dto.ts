@@ -54,7 +54,18 @@ export const receiptListSchema = z.object({
     .optional(),
 });
 export const rewardsSchema = z.object({ member: z.string().trim().optional() });
-export const redeemSchema = z.object({ member: z.string(), key: z.string() });
+export const redeemSchema = z.object({
+  member: z
+    .string({ error: "Mã hội viên phải là chuỗi ký tự." })
+    .trim()
+    .regex(
+      /^[a-zA-Z0-9_-]{1,32}$/,
+      "Mã hội viên chỉ gồm 1–32 chữ cái không dấu, chữ số, dấu gạch ngang hoặc gạch dưới.",
+    ),
+  key: z
+    .string({ error: "Mã yêu cầu đổi điểm không hợp lệ." })
+    .regex(/^[a-zA-Z0-9_-]{8,100}$/, "Mã yêu cầu đổi điểm không hợp lệ."),
+});
 export type CreateProductDto = z.infer<typeof productSchema>;
 export type UpdateProductDto = z.infer<typeof updateProductSchema>;
 export type VoucherDto = z.infer<typeof voucherSchema>;
