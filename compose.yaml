@@ -1,0 +1,31 @@
+name: bep-than
+services:
+  app:
+    build: .
+    image: bep-than:local
+    init: true
+    ports:
+      - "${PORT:-8077}:8077"
+    volumes:
+      - restaurant-data:/data
+    environment:
+      NUONG_STAFF_KEY: ${NUONG_STAFF_KEY:-}
+    restart: unless-stopped
+  printer:
+    image: bep-than:local
+    profiles: [printer]
+    init: true
+    command: ["node", "dist/api/printer.js"]
+    healthcheck:
+      disable: true
+    environment:
+      PRINTER_QUEUE: ${PRINTER_QUEUE:-}
+      CUPS_SERVER: ${CUPS_SERVER:-host.docker.internal:631}
+    volumes:
+      - restaurant-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  restaurant-data:

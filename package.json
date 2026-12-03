@@ -1,0 +1,41 @@
+{
+  "name": "bep-than",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.19.0 <25"
+  },
+  "scripts": {
+    "build": "npm run typecheck && node scripts/clean.mjs && tsc -p apps/api/tsconfig.json && node scripts/build-web.mjs && node scripts/copy-schema.mjs",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "start": "node dist/api/main.js",
+    "start:printer": "node dist/api/printer.js",
+    "test": "node scripts/test.mjs",
+    "test:e2e": "playwright test",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "test:unit": "node scripts/test.mjs unit",
+    "test:integration": "node scripts/test.mjs integration",
+    "test:architecture": "node scripts/test.mjs architecture",
+    "test:all": "npm run build && npm test && npm run test:e2e"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "helmet": "^8.1.0",
+    "qrcode-generator": "1.4.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.1",
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
+    "typescript": "^5.9.0"
+  }
+}

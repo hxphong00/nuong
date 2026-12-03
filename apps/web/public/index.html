@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#252d24" />
+    <title>Bếp Than · Quán nướng</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">♨</span> Bếp Than
+      </div>
+      <span id="context">Quán nướng</span>
+    </header>
+    <main>
+      <section id="hero">
+        <div class="embers" aria-hidden="true">♨</div>
+        <h1 id="title">Thực đơn</h1>
+        <p id="subtitle"></p>
+      </section>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <nav id="nav" aria-label="Chức năng"></nav>
+      <section id="view"></section>
+    </main>
+    <dialog id="modal">
+      <article id="sheet"></article>
+      <button class="secondary close" id="close-modal" type="button">
+        Đóng
+      </button>
+    </dialog>
+  </body>
+</html>

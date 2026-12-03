@@ -1,0 +1,11 @@
+node_modules
+dist
+.local
+.git
+*.sqlite3*
+test-results
+playwright-report
+docs
+db
+.DS_Store
+.env
